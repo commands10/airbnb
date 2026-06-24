@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부산 외도민 수익 계산기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Malgun Gothic', sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; }
+
+  .header { background: #1a3c5e; color: white; padding: 18px 20px 16px; }
+  .header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .header p { font-size: 12px; color: rgba(255,255,255,0.65); margin-top: 3px; }
+
+  .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+  /* 지역 탭 */
+  .region-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
+  .region-scroll::-webkit-scrollbar { display: none; }
+  .rbtn { flex-shrink: 0; padding: 8px 14px; border-radius: 20px; border: 1.5px solid #ddd; background: white; font-size: 13px; font-weight: 500; color: #555; cursor: pointer; transition: all 0.15s; }
+  .rbtn.active { background: #1a3c5e; border-color: #1a3c5e; color: white; }
+
+  /* 카드 */
+  .card { background: white; border-radius: 14px; padding: 18px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .card-title { font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+
+  /* 슬라이더 */
+  .sl-row { margin-bottom: 14px; }
+  .sl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .sl-label { font-size: 13px; color: #555; }
+  .sl-val { font-size: 14px; font-weight: 600; color: #1a3c5e; }
+  input[type=range] { width: 100%; height: 4px; accent-color: #1a3c5e; cursor: pointer; }
+
+  /* 결과 지표 */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .metric { background: #f8f8f6; border-radius: 10px; padding: 12px 10px; text-align: center; }
+  .metric.highlight { background: #e8f0f8; }
+  .metric .ml { font-size: 10px; color: #888; margin-bottom: 4px; }
+  .metric .mv { font-size: 18px; font-weight: 700; color: #1a1a1a; }
+  .metric.highlight .mv { color: #1a3c5e; }
+  .metric .ms { font-size: 10px; color: #aaa; margin-top: 2px; }
+
+  /* 손익 테이블 */
+  .pnl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .pnl tr { border-bottom: 1px solid #f0f0f0; }
+  .pnl tr:last-child { border-bottom: none; border-top: 1.5px solid #e0e0e0; font-weight: 600; }
+  .pnl td { padding: 8px 0; }
+  .pnl td:last-child { text-align: right; }
+  .pos { color: #2d7a2d; }
+  .neg { color: #c0392b; }
+  .tot { color: #1a3c5e; }
+
+  /* 성수기 바 */
+  .season-list { display: flex; flex-direction: column; gap: 5px; }
+  .s-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .s-month { width: 28px; color: #888; flex-shrink: 0; }
+  .s-bar-bg { flex: 1; height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+  .s-bar-fill { height: 100%; border-radius: 3px; }
+  .s-pct { width: 38px; text-align: right; color: #555; font-weight: 500; }
+  .s-tag { font-size: 10px; padding: 1px 6px; border-radius: 8px; flex-shrink: 0; width: 46px; text-align: center; }
+  .tag-peak { background: #e8f5e9; color: #2d7a2d; }
+  .tag-mid { background: #fff8e1; color: #e65100; }
+  .tag-low { background: #fce4ec; color: #c0392b; }
+
+  /* 매물 기록 */
+  .property-list { display: flex; flex-direction: column; gap: 8px; }
+  .prop-card { border: 1.5px solid #e8e8e8; border-radius: 10px; padding: 12px; position: relative; }
+  .prop-card.saved { border-color: #1a3c5e; }
+  .prop-name { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 3px; }
+  .prop-meta { font-size: 11px; color: #999; }
+  .prop-profit { position: absolute; top: 12px; right: 12px; font-size: 16px; font-weight: 700; color: #1a3c5e; }
+  .prop-sub { position: absolute; top: 32px; right: 12px; font-size: 10px; color: #aaa; text-align: right; }
+
+  /* 버튼 */
+  .btn-save { width: 100%; padding: 13px; background: #1a3c5e; color: white; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+  .btn-save:active { opacity: 0.85; }
+  .btn-clear { width: 100%; padding: 10px; background: white; color: #c0392b; border: 1.5px solid #e8e8e8; border-radius: 10px; font-size: 13px; cursor: pointer; margin-top: 8px; }
+
+  /* 이름 입력 */
+  .name-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .name-input { flex: 1; padding: 10px 12px; border: 1.5px solid #e8e8e8; border-radius: 10px; font-size: 13px; font-family: inherit; }
+  .name-input:focus { outline: none; border-color: #1a3c5e; }
+
+  /* 빈 상태 */
+  .empty { text-align: center; padding: 24px; color: #bbb; font-size: 13px; }
+
+  /* 구글시트 가이드 */
+  .guide-step { display: flex; gap: 12px; margin-bottom: 14px; align-items: flex-start; }
+  .step-num { width: 24px; height: 24px; background: #1a3c5e; color: white; border-radius: 50%; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .step-text { font-size: 13px; color: #444; line-height: 1.6; }
+  .step-text b { color: #1a1a1a; font-weight: 600; }
+  .step-text code { background: #f0f0f0; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: monospace; }
+
+  .copy-btn { display: inline-block; padding: 6px 12px; background: #f0f0f0; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; margin-top: 6px; color: #444; }
+  .copy-btn:active { background: #e0e0e0; }
+  .formula-box { background: #f8f8f8; border-left: 3px solid #1a3c5e; padding: 10px 12px; border-radius: 0 8px 8px 0; font-size: 12px; font-family: monospace; color: #333; line-height: 1.8; margin: 8px 0; overflow-x: auto; white-space: nowrap; }
+
+  .tab-nav { display: flex; border-bottom: 2px solid #f0f0f0; margin-bottom: 16px; gap: 0; }
+  .tab { flex: 1; padding: 10px 4px; text-align: center; font-size: 13px; font-weight: 500; color: #aaa; border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tab.active { color: #1a3c5e; border-bottom-color: #1a3c5e; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .notice { background: #fff8e1; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #7a5800; margin-top: 8px; line-height: 1.6; }
+
+  .badge { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600; margin-left: 4px; }
+  .badge-peak { background: #e8f5e9; color: #2d7a2d; }
+  .badge-low { background: #fce4ec; color: #c0392b; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏠 부산 외도민 수익 계산기</h1>
+  <p>2BR 단독주택 · 외국인관광도시민박업 기준</p>
+</div>
+
+<div class="container">
+
+  <div class="tab-nav">
+    <button class="tab active" onclick="switchTab('calc')">수익 계산</button>
+    <button class="tab" onclick="switchTab('season')">성수기 가이드</button>
+    <button class="tab" onclick="switchTab('record')">매물 기록</button>
+    <button class="tab" onclick="switchTab('sheet')">구글시트 연동</button>
+  </div>
+
+  <!-- ── 수익 계산 탭 ── -->
+  <div class="section active" id="sec-calc">
+
+    <div class="region-scroll">
+      <button class="rbtn active" onclick="setRegion(0)">초량·남포</button>
+      <button class="rbtn" onclick="setRegion(1)">광안리</button>
+      <button class="rbtn" onclick="setRegion(2)">감천</button>
+      <button class="rbtn" onclick="setRegion(3)">영도</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">조건 입력</div>
+      <div class="sl-row">
+        <div class="sl-head"><span class="sl-label">1박 단가</span><span class="sl-val" id="o-price">100,000원</span></div>
+        <input type="range" id="sl-price" min="60000" max="200000" step="5000" value="100000" oninput="update()">
+      </div>
+      <div class="sl-row">
+        <div class="sl-head"><span class="sl-label">월 가동률</span><span class="sl-val" id="o-rate">70%</span></div>
+        <input type="range" id="sl-rate" min="40" max="95" step="5" value="70" oninput="update()">
+      </div>
+      <div class="sl-row">
+        <div class="sl-head"><span class="sl-label">월세</span><span class="sl-val" id="o-rent">600,000원</span></div>
+        <input type="range" id="sl-rent" min="300000" max="1200000" step="50000" value="600000" oninput="update()">
+      </div>
+      <div class="sl-row" style="margin-bottom:0">
+        <div class="sl-head"><span class="sl-label">청소비 / 회</span><span class="sl-val" id="o-clean">35,000원</span></div>
+        <input type="range" id="sl-clean" min="20000" max="50000" step="5000" value="35000" oninput="update()">
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="ml">예약 일수</div>
+        <div class="mv" id="m-days">21일</div>
+        <div class="ms">/ 월</div>
+      </div>
+      <div class="metric">
+        <div class="ml">월 매출</div>
+        <div class="mv" id="m-rev">210만</div>
+        <div class="ms">수수료 전</div>
+      </div>
+      <div class="metric highlight">
+        <div class="ml">월 순수익</div>
+        <div class="mv" id="m-profit">—</div>
+        <div class="ms">고정비 제외</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">손익 상세</div>
+      <table class="pnl">
+        <tr><td>숙박 매출</td><td class="pos" id="p-rev">—</td></tr>
+        <tr><td style="color:#999">에어비앤비 수수료 (3%)</td><td class="neg" id="p-fee">—</td></tr>
+        <tr><td style="color:#999">월세</td><td class="neg" id="p-rent">—</td></tr>
+        <tr><td style="color:#999">청소비 <span style="font-size:11px" id="p-cnt"></span></td><td class="neg" id="p-clean">—</td></tr>
+        <tr><td style="color:#999">소모품·비품</td><td class="neg">- 50,000원</td></tr>
+        <tr><td class="tot">순수익 (예상)</td><td class="tot" id="p-total">—</td></tr>
+      </table>
+    </div>
+
+    <div class="name-row">
+      <input type="text" class="name-input" id="prop-name" placeholder="매물 이름 입력 (예: 초량동 A주택)">
+    </div>
+    <button class="btn-save" onclick="saveProp()">이 조건으로 매물 기록 저장</button>
+  </div>
+
+  <!-- ── 성수기 가이드 탭 ── -->
+  <div class="section" id="sec-season">
+    <div class="card">
+      <div class="card-title">월별 가동률 가이드 (부산 외국인 기준)</div>
+      <div class="season-list" id="season-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">단가 전략 포인트</div>
+      <p style="font-size:13px;color:#555;line-height:1.8">
+        <b style="color:#2d7a2d">성수기 (4·5·10월)</b> — 기본 단가 대비 <b>+30~50%</b> 올려도 예약 가능. 10월 부산불꽃축제 기간은 +100%까지 시도.<br><br>
+        <b style="color:#e65100">준성수기 (6~9월)</b> — 여름 방문 증가. 기본 단가 유지 또는 +10~20%.<br><br>
+        <b style="color:#c0392b">비수기 (1·2월)</b> — 가동률 50~55%. 이 기간은 <b>공간 대관 전환</b> (스페이스클라우드, 아워플레이스) 으로 월세 방어.
+      </p>
+    </div>
+  </div>
+
+  <!-- ── 매물 기록 탭 ── -->
+  <div class="section" id="sec-record">
+    <div id="prop-list"></div>
+    <button class="btn-clear" onclick="clearAll()" style="display:none" id="btn-clear-all">전체 기록 삭제</button>
+    <div class="notice" style="margin-top:12px">
+      💡 기록은 이 기기 브라우저에 저장돼요. 구글 시트로 내보내려면 <b>구글시트 연동</b> 탭 참고.
+    </div>
+  </div>
+
+  <!-- ── 구글시트 연동 탭 ── -->
+  <div class="section" id="sec-sheet">
+    <div class="card">
+      <div class="card-title">구글 스프레드시트 세팅 방법</div>
+
+      <div class="guide-step">
+        <div class="step-num">1</div>
+        <div class="step-text"><b>새 스프레드시트 만들기</b><br>구글 드라이브 → 새로 만들기 → Google 스프레드시트</div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-num">2</div>
+        <div class="step-text"><b>헤더 1행에 아래 항목 복사 붙여넣기</b><br>A1부터 순서대로 입력하세요.</div>
+      </div>
+      <div class="formula-box" id="header-row">매물이름	지역	보증금(만)	월세(원)	1박단가(원)	가동률(%)	월예약일	월매출	수수료3%	청소비	소모품	순수익	특이사항	기록일</div>
+      <button class="copy-btn" onclick="copyText('header-row')">📋 복사</button>
+
+      <div class="guide-step" style="margin-top:16px">
+        <div class="step-num">3</div>
+        <div class="step-text"><b>2행에 수식 입력</b> (한 번만 넣으면 이후 행에 복사 가능)</div>
+      </div>
+      <div class="formula-box">G2: =ROUND(30*F2/100,0)
+H2: =E2*G2
+I2: =ROUND(H2*0.03,0)
+J2: =ROUND(G2/3.9,0)*35000
+K2: =50000
+L2: =H2-I2-D2-J2-K2</div>
+      <div style="font-size:12px;color:#888;margin-top:6px;line-height:1.7">
+        ※ 수식 설명<br>
+        G: 월 예약일 = 30일 × 가동률<br>
+        H: 월 매출 = 단가 × 예약일<br>
+        I: 에어비앤비 수수료 3%<br>
+        J: 청소비 = (예약일÷3.9회전) × 35,000원<br>
+        L: 순수익 = 매출 - 수수료 - 월세 - 청소 - 소모품
+      </div>
+
+      <div class="guide-step" style="margin-top:16px">
+        <div class="step-num">4</div>
+        <div class="step-text"><b>조건부 서식으로 순수익 컬러 자동화</b><br>L열 선택 → 서식 → 조건부 서식 → <code>값 > 0</code> → 초록 / <code>값 ≤ 0</code> → 빨강</div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-num">5</div>
+        <div class="step-text"><b>매물 볼 때마다 한 행씩 추가</b><br>A열: 매물 이름, B: 지역, C: 보증금, D: 월세, E: 단가, F: 가동률 입력하면 나머지 자동 계산</div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-num">6</div>
+        <div class="step-text"><b>비교 뷰 만들기 (선택)</b><br>새 시트 추가 → <code>=SORT(Sheet1!A:L, 12, FALSE)</code> 입력 → 순수익 높은 순으로 자동 정렬</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">현재 계산기 값 → 시트 붙여넣기용</div>
+      <p style="font-size:13px;color:#555;margin-bottom:10px">아래 버튼 누르면 현재 슬라이더 값이 복사돼요. 시트 2행 A열에 붙여넣기.</p>
+      <button class="btn-save" onclick="copyForSheet()">현재 값 복사 (시트 붙여넣기용)</button>
+      <div id="copy-result" style="font-size:12px;color:#2d7a2d;margin-top:8px;display:none">✅ 복사됐어요! 구글 시트에 Ctrl+V 하세요.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const REGIONS = [
+  {name:'초량·남포 (중구/동구)', price:100000, rent:600000, rate:70},
+  {name:'광안리 (수영구)',       price:150000, rent:900000, rate:72},
+  {name:'감천 (사하구)',         price:90000,  rent:500000, rate:65},
+  {name:'영도 흰여울 (영도구)', price:100000, rent:550000, rate:63},
+];
+
+const SEASONS = [
+  {m:'1월', rate:50, tag:'비수기', cls:'tag-low', color:'#e8424220'},
+  {m:'2월', rate:55, tag:'비수기', cls:'tag-low', color:'#e8424220'},
+  {m:'3월', rate:65, tag:'보통',   cls:'tag-mid', color:'#ff980020'},
+  {m:'4월', rate:85, tag:'성수기', cls:'tag-peak', color:'#4caf5020'},
+  {m:'5월', rate:82, tag:'성수기', cls:'tag-peak', color:'#4caf5020'},
+  {m:'6월', rate:75, tag:'준성수기', cls:'tag-mid', color:'#ff980020'},
+  {m:'7월', rate:72, tag:'준성수기', cls:'tag-mid', color:'#ff980020'},
+  {m:'8월', rate:78, tag:'준성수기', cls:'tag-mid', color:'#ff980020'},
+  {m:'9월', rate:75, tag:'준성수기', cls:'tag-mid', color:'#ff980020'},
+  {m:'10월', rate:88, tag:'성수기', cls:'tag-peak', color:'#4caf5020'},
+  {m:'11월', rate:65, tag:'보통',   cls:'tag-mid', color:'#ff980020'},
+  {m:'12월', rate:60, tag:'보통',   cls:'tag-mid', color:'#ff980020'},
+];
+
+const barColors = {'tag-peak':'#4caf50','tag-mid':'#ff9800','tag-low':'#e84242'};
+
+// 성수기 리스트 렌더
+const sl = document.getElementById('season-list');
+SEASONS.forEach(s=>{
+  sl.innerHTML += `<div class="s-row">
+    <span class="s-month">${s.m}</span>
+    <div class="s-bar-bg"><div class="s-bar-fill" style="width:${s.rate}%;background:${barColors[s.cls]}"></div></div>
+    <span class="s-pct">${s.rate}%</span>
+    <span class="s-tag ${s.cls}">${s.tag}</span>
+  </div>`;
+});
+
+let curRegion = 0;
+function setRegion(i) {
+  curRegion = i;
+  document.querySelectorAll('.rbtn').forEach((b,j)=>b.classList.toggle('active',j===i));
+  const r = REGIONS[i];
+  document.getElementById('sl-price').value = r.price;
+  document.getElementById('sl-rate').value = r.rate;
+  document.getElementById('sl-rent').value = r.rent;
+  document.getElementById('sl-clean').value = 35000;
+  update();
+}
+
+function fmt(n) { return Math.round(n).toLocaleString('ko-KR')+'원'; }
+function fmtW(n) { return Math.round(n/10000)+'만원'; }
+
+function update() {
+  const price = +document.getElementById('sl-price').value;
+  const rate  = +document.getElementById('sl-rate').value;
+  const rent  = +document.getElementById('sl-rent').value;
+  const clean = +document.getElementById('sl-clean').value;
+
+  document.getElementById('o-price').textContent = fmt(price);
+  document.getElementById('o-rate').textContent  = rate+'%';
+  document.getElementById('o-rent').textContent  = fmt(rent);
+  document.getElementById('o-clean').textContent = fmt(clean);
+
+  const days     = Math.round(30*rate/100);
+  const bookings = Math.max(1,Math.round(days/3.9));
+  const rev      = price*days;
+  const fee      = Math.round(rev*0.03);
+  const cleanTotal = clean*bookings;
+  const misc     = 50000;
+  const profit   = rev-fee-rent-cleanTotal-misc;
+
+  document.getElementById('m-days').textContent   = days+'일';
+  document.getElementById('m-rev').textContent    = fmtW(rev);
+  document.getElementById('m-profit').textContent = (profit>=0?'':'-')+Math.abs(Math.round(profit/10000))+'만';
+
+  document.getElementById('p-rev').textContent   = '+ '+fmt(rev);
+  document.getElementById('p-fee').textContent   = '- '+fmt(fee);
+  document.getElementById('p-rent').textContent  = '- '+fmt(rent);
+  document.getElementById('p-cnt').textContent   = '('+bookings+'회)';
+  document.getElementById('p-clean').textContent = '- '+fmt(cleanTotal);
+  const pt = document.getElementById('p-total');
+  pt.textContent = (profit>=0?'+ ':'- ')+fmt(Math.abs(profit));
+  pt.className = profit>=0?'tot pos':'tot neg';
+  document.getElementById('m-profit').style.color = profit>=0?'#1a3c5e':'#c0392b';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('sec-'+name).classList.add('active');
+  if(name==='record') renderProps();
+}
+
+// 매물 저장/불러오기
+function getProps() { return JSON.parse(localStorage.getItem('props')||'[]'); }
+function saveProps(arr) { localStorage.setItem('props',JSON.stringify(arr)); }
+
+function saveProp() {
+  const name = document.getElementById('prop-name').value.trim()||'매물 '+( getProps().length+1);
+  const price = +document.getElementById('sl-price').value;
+  const rate  = +document.getElementById('sl-rate').value;
+  const rent  = +document.getElementById('sl-rent').value;
+  const clean = +document.getElementById('sl-clean').value;
+  const days  = Math.round(30*rate/100);
+  const bookings = Math.max(1,Math.round(days/3.9));
+  const rev   = price*days;
+  const fee   = Math.round(rev*0.03);
+  const cleanTotal = clean*bookings;
+  const profit = rev-fee-rent-cleanTotal-50000;
+  const region = REGIONS[curRegion].name;
+  const arr = getProps();
+  arr.unshift({name,region,price,rate,rent,clean,profit,days,rev,date:new Date().toLocaleDateString('ko-KR')});
+  saveProps(arr);
+  document.getElementById('prop-name').value='';
+  alert('✅ 저장됐어요! "매물 기록" 탭에서 확인하세요.');
+}
+
+function renderProps() {
+  const arr = getProps();
+  const el = document.getElementById('prop-list');
+  const cb = document.getElementById('btn-clear-all');
+  if(!arr.length) {
+    el.innerHTML='<div class="empty">저장된 매물이 없어요.<br>수익 계산 후 저장해보세요.</div>';
+    cb.style.display='none'; return;
+  }
+  cb.style.display='block';
+  el.innerHTML = arr.map((p,i)=>`
+    <div class="prop-card ${p.profit>0?'saved':''}">
+      <div class="prop-name">${p.name}</div>
+      <div class="prop-meta">${p.region} · ${p.date}</div>
+      <div class="prop-meta" style="margin-top:3px">1박 ${p.price.toLocaleString()}원 · 가동률 ${p.rate}% · 월세 ${p.rent.toLocaleString()}원</div>
+      <div class="prop-profit" style="color:${p.profit>=0?'#1a3c5e':'#c0392b'}">${p.profit>=0?'+':''}${Math.round(p.profit/10000)}만</div>
+      <div class="prop-sub">/월 순수익</div>
+    </div>`).join('');
+}
+
+function clearAll() {
+  if(confirm('저장된 매물 기록을 모두 삭제할까요?')) { saveProps([]); renderProps(); }
+}
+
+function copyText(id) {
+  const t = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(t).then(()=>alert('복사됐어요!'));
+}
+
+function copyForSheet() {
+  const price = +document.getElementById('sl-price').value;
+  const rate  = +document.getElementById('sl-rate').value;
+  const rent  = +document.getElementById('sl-rent').value;
+  const name  = document.getElementById('prop-name').value.trim()||'매물명 입력';
+  const region = REGIONS[curRegion].name;
+  const deposit = '';
+  const row = [name, region, deposit, rent, price, rate].join('\t');
+  navigator.clipboard.writeText(row).then(()=>{
+    document.getElementById('copy-result').style.display='block';
+    setTimeout(()=>document.getElementById('copy-result').style.display='none',3000);
+  });
+}
+
+setRegion(0);
+</script>
+</body>
+</html>
